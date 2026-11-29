@@ -14,11 +14,11 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "io.github.jqssun.displayextend"
+        applicationId = "io.github.jqssun.displayextend.gamepadtest"
         minSdk = 26
         targetSdk = 37
-        versionCode = 27
-        versionName = "0.0.27"
+        versionCode = 27001
+        versionName = "0.0.27-gamepad.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -40,6 +40,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix ".debug"
+        }
         release {
             minifyEnabled = true
             shrinkResources = true
