@@ -1,0 +1,75 @@
+name: Gamepad APK
+
+on:
+  push:
+    branches: ["develop/gamepad-router"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gamepad-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.repository == 'to-o/android-display-extend'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: "21"
+          cache: gradle
+      - name: Ensure SDK 37
+        run: sdkmanager "platforms;android-37"
+      - name: Build release
+        id: build
+        env:
+          STORE: ${{ secrets.GAMEPAD_STORE }}
+          LOCAL: ${{ secrets.GAMEPAD_LOCAL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f upload.jks local.properties' EXIT
+          if [[ -n "$STORE" && -n "$LOCAL" ]]; then
+            printf '%s' "$STORE" | base64 -d > upload.jks
+            printf '%s' "$LOCAL" | base64 -d > local.properties
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          elif [[ -z "$STORE" && -z "$LOCAL" ]]; then
+            echo "::warning::Signing is not configured; compile-only unsigned APK."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Signing requires both secrets."
+            exit 1
+          fi
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --stacktrace
+      - name: Verify signed release
+        if: steps.build.outputs.signed == 'true'
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/release/app-release.apk
+          BT=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$BT/apksigner" verify --verbose --print-certs "$APK" | tee apk-signing.txt
+          "$BT/aapt" dump badging "$APK" > apk-package.txt
+          grep -F "name='io.github.jqssun.displayextend.gamepadtest'" apk-package.txt
+          sha256sum "$APK" > apk-sha256.txt
+      - uses: actions/upload-artifact@v4
+        if: steps.build.outputs.signed == 'true'
+        with:
+          name: Extend-Gamepad-signed
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            apk-signing.txt
+            apk-package.txt
+            apk-sha256.txt
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: steps.build.outputs.signed == 'false'
+        with:
+          name: Extend-Gamepad-UNSIGNED-compile-only
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
