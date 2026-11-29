@@ -18,6 +18,7 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import android.widget.ImageView;
+import io.github.jqssun.displayextend.job.GamepadAutoRouter;
 import io.github.jqssun.displayextend.shizuku.PermissionManager;
 import io.github.jqssun.displayextend.shizuku.ShizukuUtils;
 import java.util.ArrayList;
@@ -25,6 +26,7 @@ import java.util.List;
 
 public class TouchpadAccessibilityService extends AccessibilityService {
   private static TouchpadAccessibilityService instance;
+  private GamepadAutoRouter gamepadRouter;
 
   private ImageView cursorView;
   private WindowManager cursorWindowManager;
@@ -66,7 +68,7 @@ public class TouchpadAccessibilityService extends AccessibilityService {
           Settings.Secure.getString(
               context.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
 
-      String newService = "io.github.jqssun.displayextend/.TouchpadAccessibilityService";
+      String newService = new ComponentName(context, TouchpadAccessibilityService.class).flattenToString();
       String finalServices;
 
       if (existingServices != null && !existingServices.isEmpty()) {
@@ -120,18 +122,34 @@ public class TouchpadAccessibilityService extends AccessibilityService {
   protected void onServiceConnected() {
     super.onServiceConnected();
     instance = this;
+    if (gamepadRouter == null) gamepadRouter = new GamepadAutoRouter(this);
+    gamepadRouter.start();
     State.log("TouchpadAccessibilityService connected");
     State.refreshUI();
   }
 
   @Override
   public boolean onUnbind(Intent intent) {
+    stopGamepadRouter();
     removeTouchOverlay();
     hideCursor();
     instance = null;
     State.log("TouchpadAccessibilityService disconnected");
     State.refreshUI();
     return super.onUnbind(intent);
+  }
+
+  private void stopGamepadRouter() {
+    if (gamepadRouter != null) {
+      gamepadRouter.stop();
+      gamepadRouter = null;
+    }
+  }
+
+  @Override
+  public void onDestroy() {
+    stopGamepadRouter();
+    super.onDestroy();
   }
 
   public boolean showCursor(int displayId, int iconRes) {
