@@ -158,7 +158,7 @@ public class UserService extends IUserService.Stub {
                     setScreenPower(SurfaceControl.POWER_MODE_NORMAL);
                     if (context != null) {
                       Intent intent = new Intent("io.github.jqssun.displayextend.EXIT_PURE_BLACK");
-                      intent.setPackage("io.github.jqssun.displayextend");
+                      intent.setPackage(io.github.jqssun.displayextend.BuildConfig.APPLICATION_ID);
                       context.sendBroadcast(intent);
                     } else {
                       Log.i("UserService", "context is null, can not send EXIT_PURE_BLACK");
